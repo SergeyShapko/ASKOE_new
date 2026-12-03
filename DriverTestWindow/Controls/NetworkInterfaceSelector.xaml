@@ -1,0 +1,45 @@
+﻿<UserControl x:Class="DriverTestWindow.Controls.NetworkInterfaceSelector"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MinWidth="350">
+
+    <GroupBox Header="Мережевий інтерфейс для підключення"
+              Padding="8">
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <ComboBox x:Name="InterfaceComboBox"
+                      Grid.Row="0"
+                      Grid.Column="0"
+                      Height="35"
+                      Margin="3"
+                      VerticalContentAlignment="Center"
+                      DisplayMemberPath="DisplayName"
+                      SelectionChanged="InterfaceComboBox_SelectionChanged"/>
+
+            <Button Grid.Row="0"
+                    Grid.Column="1"
+                    Content="Оновити"
+                    Margin="5"
+                    Padding="12,4"
+                    Click="RefreshButton_Click"/>
+
+            <TextBlock x:Name="StatusText"
+                       Grid.Row="1"
+                       Grid.Column="0"
+                       Grid.ColumnSpan="2"
+                       Margin="3,8,3,3"
+                       Foreground="Gray"
+                       Text="Пошук мережевих інтерфейсів..."/>
+        </Grid>
+    </GroupBox>
+</UserControl>

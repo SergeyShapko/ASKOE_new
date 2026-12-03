@@ -1,0 +1,90 @@
+﻿<UserControl x:Class="DriverTestWindow.MyMessageDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="450"
+             MinHeight="230"
+             Background="White">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ШАПКА -->
+        <Border x:Name="HeaderBorder"
+                Grid.Row="0"
+                Background="#C62828"
+                Padding="20">
+
+            <StackPanel Orientation="Horizontal"
+                        VerticalAlignment="Center">
+
+                <Border Width="48"
+                        Height="48"
+                        CornerRadius="24"
+                        Background="White"
+                        Margin="0,0,15,0">
+
+                    <TextBlock x:Name="txtIcon"
+                               Text="⚠"
+                               FontFamily="Segoe UI Symbol"
+                               FontSize="30"
+                               Foreground="#C62828"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" Height="48"/>
+                </Border>
+
+                <StackPanel VerticalAlignment="Center">
+
+                    <TextBlock x:Name="txtTitle"
+                               Text="Помилка"
+                               FontSize="23"
+                               FontWeight="SemiBold"
+                               Foreground="White"/>
+
+                    <TextBlock x:Name="txtSubtitle"
+                               Text="Операцію не виконано"
+                               FontSize="12"
+                               Foreground="#FCE4EC"
+                               Margin="0,3,0,0"/>
+                </StackPanel>
+
+            </StackPanel>
+        </Border>
+
+        <!-- ПОВІДОМЛЕННЯ -->
+        <Border Grid.Row="1"
+                Padding="25,25,25,20">
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+
+                <TextBlock x:Name="txtMessage"
+                           FontSize="18"
+                           Foreground="#30343B"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Top"
+                           
+                           />
+            </ScrollViewer>
+
+        </Border>
+
+        <!-- КНОПКА -->
+        <Border Grid.Row="2"
+                BorderBrush="#EEEEEE"
+                BorderThickness="0,1,0,0"
+                Padding="15">
+
+            <Button Content="OK"
+                    Width="100"
+                    Height="38"
+                    HorizontalAlignment="Right"
+                    Foreground="White"
+                    Click="btnOk_Click"/>
+
+        </Border>
+
+    </Grid>
+</UserControl>

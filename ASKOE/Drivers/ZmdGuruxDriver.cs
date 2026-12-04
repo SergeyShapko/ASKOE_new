@@ -922,26 +922,167 @@ namespace ASKOE.Drivers
         /// </summary>
         /// <param name="ct"></param>
         /// <returns></returns>
-        public System.Threading.Tasks.Task<InstantValues> ReadInstantAsync(System.Threading.CancellationToken ct = default)
+        //public System.Threading.Tasks.Task<InstantValues> ReadInstantAsync(System.Threading.CancellationToken ct = default)
+        //{
+        //    /// <summary>Запускаем задачу для чтения мгновенных значений
+        //    return System.Threading.Tasks.Task.Run(() =>
+        //    {
+        //        /// <summary>Создаём объект InstantValues и заполняем его значениями, считанными по LN
+        //        var result = new InstantValues
+        //        {
+        //            /// <summary>Записываем текущее время как Timestamp
+        //            Timestamp = DateTime.Now,
+        //            /// <summary>Читаем напряжения и токи по LN и масштабируем их
+        //            VoltageA = ReadScaledByLn("1.0.32.24.0.255", ObjectType.Register),
+        //            VoltageB = ReadScaledByLn("1.0.52.24.0.255", ObjectType.Register),
+        //            VoltageC = ReadScaledByLn("1.0.72.24.0.255", ObjectType.Register),
+        //            CurrentA = ReadScaledByLn("1.0.31.4.0.255", ObjectType.Register),
+        //            CurrentB = ReadScaledByLn("1.0.51.4.0.255", ObjectType.Register),
+        //            CurrentC = ReadScaledByLn("1.0.71.4.0.255", ObjectType.Register),
+        //        };
+        //        return result;
+        //    }, ct);
+        //}
+
+        /// <summary>
+        /// Чтение мгновенных значений в режиме Short Name.
+        /// Фазовая принадлежность части адресов требует уточнения.
+        /// </summary>
+        public Task<InstantValues> ReadInstantAsync(
+            CancellationToken ct = default)
         {
-            /// <summary>Запускаем задачу для чтения мгновенных значений
             return System.Threading.Tasks.Task.Run(() =>
             {
-                /// <summary>Создаём объект InstantValues и заполняем его значениями, считанными по LN
-                var result = new InstantValues
+                lock (_sync)
                 {
-                    /// <summary>Записываем текущее время как Timestamp
-                    Timestamp = DateTime.Now,
-                    /// <summary>Читаем напряжения и токи по LN и масштабируем их
-                    VoltageA = ReadScaledByLn("1.0.32.24.0.255", ObjectType.Register),
-                    VoltageB = ReadScaledByLn("1.0.52.24.0.255", ObjectType.Register),
-                    VoltageC = ReadScaledByLn("1.0.72.24.0.255", ObjectType.Register),
-                    CurrentA = ReadScaledByLn("1.0.31.4.0.255", ObjectType.Register),
-                    CurrentB = ReadScaledByLn("1.0.51.4.0.255", ObjectType.Register),
-                    CurrentC = ReadScaledByLn("1.0.71.4.0.255", ObjectType.Register),
-                };
-                return result;
+                    ct.ThrowIfCancellationRequested();
+
+                    Log("Чтение мгновенных значений (SN)...");
+
+                    var result = new InstantValues
+                    {
+                        Timestamp = DateTime.Now,
+
+                        // НАПРЯЖЕНИЕ
+
+                        // Требует уточнения: предполагаемый U1.
+                        VoltageA = ReadScaledBySn(
+                            0x5510, "UA / VoltageA"),
+
+                        // Требует уточнения: предполагаемый U2.
+                        VoltageB = ReadScaledBySn(
+                            0x7220, "UB / VoltageB"),
+
+                        // Подтверждено по MAP110 Vector Diagram: U3.
+                        VoltageC = ReadScaledBySn(
+                            0x5570, "UC / VoltageC"),
+
+                        // ТОК
+
+                        // Требует уточнения: предполагаемый I1.
+                        CurrentA = ReadScaledBySn(
+                            0x54E0, "IA / CurrentA"),
+
+                        // Требует уточнения: предполагаемый I2.
+                        CurrentB = ReadScaledBySn(
+                            0x5540, "IB / CurrentB"),
+
+                        // Требует уточнения: предполагаемый I3.
+                        CurrentC = ReadScaledBySn(
+                            0x55A0, "IC / CurrentC")
+                    };
+
+                    Log("Мгновенные значения прочитаны.");
+
+                    return result;
+                }
             }, ct);
+        }
+
+
+        /// <summary>
+        /// Чтение значения DLMS Register по Short Name.
+        ///
+        /// attribute2Sn — адрес атрибута 2 из журнала MAP110.
+        /// Атрибут 3 (scaler_unit) находится по адресу attribute2Sn + 8.
+        ///
+        /// Для GXDLMSRegister ShortName необходимо передавать
+        /// базовый адрес объекта: attribute2Sn - 8.
+        /// </summary>
+        private double ReadScaledBySn(
+            ushort attribute2Sn,
+            string description)
+        {
+            if (attribute2Sn < 8)
+                throw new ArgumentOutOfRangeException(nameof(attribute2Sn));
+
+            // Базовый адрес объекта Register.
+            ushort objectShortName = (ushort)(attribute2Sn - 8);
+
+            var reg = new GXDLMSRegister
+            {
+                ShortName = objectShortName
+            };
+
+            Log(
+                $"Чтение {description}: " +
+                $"Attribute 2 = 0x{attribute2Sn:X4}; " +
+                $"Object SN = 0x{objectShortName:X4}");
+
+            // ---------------------------------------------------------
+            // 1. ЧТЕНИЕ АТРИБУТА 2 — VALUE
+            // ---------------------------------------------------------
+
+            var valueReply = new GXReplyData();
+
+            foreach (byte[] packet in _client.Read(reg, 2))
+            {
+                ReadDataBlock(packet, valueReply);
+            }
+
+            object value = _client.UpdateValue(
+                reg, 2, valueReply.Data);
+
+            if (value == null)
+            {
+                throw new InvalidOperationException(
+                    $"Пустое значение {description}, " +
+                    $"SN=0x{attribute2Sn:X4}.");
+            }
+
+            // ---------------------------------------------------------
+            // 2. ЧТЕНИЕ АТРИБУТА 3 — SCALER_UNIT
+            // ---------------------------------------------------------
+
+            var scalerReply = new GXReplyData();
+
+            foreach (byte[] packet in _client.Read(reg, 3))
+            {
+                ReadDataBlock(packet, scalerReply);
+            }
+
+            _client.UpdateValue(reg, 3, scalerReply.Data);
+
+            // ---------------------------------------------------------
+            // 3. ПРЕОБРАЗОВАНИЕ ЗНАЧЕНИЯ
+            // ---------------------------------------------------------
+
+            double raw = Convert.ToDouble(
+                value,
+                System.Globalization.CultureInfo.InvariantCulture);
+
+            double scaler = reg.Scaler;
+
+            double physicalValue = raw * Math.Pow(10, scaler);
+
+            Log(
+                $"{description}: " +
+                $"Raw={raw}; " +
+                $"Scaler={scaler}; " +
+                $"Unit={reg.Unit}; " +
+                $"Value={physicalValue:F2}");
+
+            return physicalValue;
         }
 
         /// <summary>

@@ -1041,7 +1041,7 @@ namespace ASKOE.Drivers
             }
 
             object value = _client.UpdateValue(
-                reg, 2, valueReply.Data);
+                reg, 2, valueReply.Value);// Получаем значение атрибута 2 (VALUE). valueReply.Data
 
             if (value == null)
             {
@@ -1061,7 +1061,7 @@ namespace ASKOE.Drivers
                 ReadDataBlock(packet, scalerReply);
             }
 
-            _client.UpdateValue(reg, 3, scalerReply.Data);
+            _client.UpdateValue(reg, 3, scalerReply.Value);// Получаем значение атрибута 3 (SCALER_UNIT). scalerReply.Data
 
             // ---------------------------------------------------------
             // 3. ПРЕОБРАЗОВАНИЕ ЗНАЧЕНИЯ

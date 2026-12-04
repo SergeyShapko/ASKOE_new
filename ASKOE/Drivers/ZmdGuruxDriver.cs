@@ -1070,7 +1070,7 @@ namespace ASKOE.Drivers
             double raw = Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
             double scaler = reg.Scaler;
 
-            double physicalValue = raw * Math.Pow(10, scaler);
+            double physicalValue = raw *  scaler;//Math.Pow(1000, scaler)
 
             Log(
                 $"{description}: " +

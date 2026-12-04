@@ -216,7 +216,8 @@
                     
                     <Button Content="Тест Load Profile SN"  Foreground="White" Click="TestLoadProfileSn_Click"/>
                     <Button Content="Тест Metadata"  Foreground="White" Click="TestLoadProfileMetadata_Click"/>
-                    <Button Content="Тест Load Profile 2"  Foreground="White" Click="ReadLoadProfile_Click"/>
+                    <Button Content="Тест Load Profile 1"  Foreground="White" Click="TestLoadProfile1_Click"/>
+                    <Button Content="Тест Load Profile 2"  Foreground="White" Click="ReadLoadProfile2_Click"/>
                     
                     
                     <Button x:Name="CancelButton"

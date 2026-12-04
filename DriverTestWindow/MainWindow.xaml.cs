@@ -332,27 +332,27 @@ namespace DriverTestWindow
             // ДИАГНОСТИКА: ЧТЕНИЕ ASSOCIATION SHORT NAME
             // ---------------------------------------------------------
 
-            try
-            {
-                ProgressText.Text = "Чтение списка объектов Association SN...";
-
-                Log("Начинаем чтение Association SN.");
-
-                var objects = await _driver.ReadAssociationSnAsync();
-
-                Log($"Association SN: получено объектов — {objects.Count}");
-
-                ProgressText.Text =
-                    $"Association SN: получено объектов — {objects.Count}";
-            }
-            catch (Exception associationException)
-            {
-                Log("ОШИБКА ЧТЕНИЯ ASSOCIATION SN: " +
-                    associationException.Message);
-
-                ProgressText.Text =
-                    "Подключено. Ошибка чтения Association SN.";
-            }
+           // try
+           // {
+           //     ProgressText.Text = "Чтение списка объектов Association SN...";
+           //
+           //     Log("Начинаем чтение Association SN.");
+           //
+           //     var objects = await _driver.ReadAssociationSnAsync();
+           //
+           //     Log($"Association SN: получено объектов — {objects.Count}");
+           //
+           //     ProgressText.Text =
+           //         $"Association SN: получено объектов — {objects.Count}";
+           // }
+           // catch (Exception associationException)
+           // {
+           //     Log("ОШИБКА ЧТЕНИЯ ASSOCIATION SN: " +
+           //         associationException.Message);
+           //
+           //     ProgressText.Text =
+           //         "Подключено. Ошибка чтения Association SN.";
+           // }
 
 
         }
@@ -949,7 +949,7 @@ namespace DriverTestWindow
         }
 
 
-        private async void ReadLoadProfile_Click(
+        private async void ReadLoadProfile2_Click(
     object sender,
     RoutedEventArgs e)
         {
@@ -969,9 +969,44 @@ namespace DriverTestWindow
                 Log("Читання архіву Load Profile 2...");
 
                 List<object[]> rows =
-                    await _driver.ReadLoadProfileRowsAsync(from, to);
+                    await _driver.ReadLoadProfile2RowsAsync(from, to);
 
                 Log($"Количество полученных строк: {rows.Count}");
+            }
+            catch (Exception ex)
+            {
+                Log("ОШИБКА ЧТЕНИЯ АРХИВА: " + ex.Message);
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
+
+        private async void TestLoadProfile1_Click(object sender, RoutedEventArgs e)
+        {
+            if (_driver == null)
+            {
+                Log("Спочатку встановіть з'єднання з лічильником.");
+                return;
+            }
+
+            try
+            {
+                SetBusy(true);
+
+                // Тот же диапазон, что в MAP110: 48 получасовых записей за сутки.
+                DateTime from = new DateTime(2026, 12, 2, 0, 1, 0);
+                DateTime to = new DateTime(2026, 12, 3, 0, 0, 0);
+
+                Log("Читання архіву Load Profile 1...");
+
+                List<object[]> rows = await _driver.ReadLoadProfile1RowsAsync(from, to);
+
+                Log($"Количество полученных строк: {rows.Count} (ожидается 48)");
+                Log(string.Join(" | ", ZmdGuruxDriver.LoadProfile1Headers));
+                foreach (var r in rows)
+                    Log(string.Join(" | ", ZmdGuruxDriver.FormatLoadProfile1Row(r)));
             }
             catch (Exception ex)
             {

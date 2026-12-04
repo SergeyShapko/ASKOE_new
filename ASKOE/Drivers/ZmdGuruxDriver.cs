@@ -1067,119 +1067,199 @@ namespace ASKOE.Drivers
         /// Читает Load Profile 2 за указанный период
         /// с использованием DLMS Selective Access (Read by Range).
         /// </summary>
-        public System.Threading.Tasks.Task<List<object[]>> ReadLoadProfileRowsAsync(
-            DateTime from,
-            DateTime to,
-            System.Threading.CancellationToken ct = default)
+        //public System.Threading.Tasks.Task<List<object[]>> ReadLoadProfileRowsAsync(
+        //    DateTime from,
+        //    DateTime to,
+        //    System.Threading.CancellationToken ct = default)
+        //{
+        //    return System.Threading.Tasks.Task.Run(() =>
+        //    {
+        //        if (to <= from)
+        //            throw new ArgumentException(
+        //                "Конечная дата должна быть больше начальной.");
+
+        //        lock (_sync)
+        //        {
+        //            ct.ThrowIfCancellationRequested();
+
+
+        //            var profile = new GXDLMSProfileGeneric(
+        //                "1.0.99.2.0.255",
+        //                0x0C00);
+
+        //            Log("Читання Load Profile 2...");
+        //            Log($"Період: {from:dd.MM.yyyy HH:mm:ss} — {to:dd.MM.yyyy HH:mm:ss}");
+
+        //            // Сначала получаем описание столбцов.
+        //            Log("Читання capture_objects (атрибут 3)...");
+
+        //            var captureReply = new GXReplyData();
+
+        //            foreach (byte[] packet in _client.Read(profile, 3))
+        //            {
+        //                ct.ThrowIfCancellationRequested();
+        //                ReadDataBlock(packet, captureReply);
+        //            }
+
+        //            object captureValue =
+        //                _client.UpdateValue(profile, 3, captureReply.Value);
+
+        //            int captureCount = profile.CaptureObjects?.Count ?? 0;
+
+        //            Log($"Capture Objects: {captureCount}");
+
+        //            if (captureCount == 0)
+        //                throw new InvalidOperationException(
+        //                    "Счётчик не вернул описание полей Load Profile 2.");
+
+        //            // Формируем запрос Selective Access — Read Rows By Range.
+        //            Log("Формування запиту Selective Access...");
+
+        //            // Время без deviation и статуса — как у MAP110:
+        //            // ... 07 EA 0C 01 02 00 01 00 00 80 00 FF
+        //            var fromDt = new GXDateTime(from)
+        //            {
+        //                Skip = DateTimeSkips.Deviation | DateTimeSkips.Status
+        //            };
+
+        //            var toDt = new GXDateTime(to)
+        //            {
+        //                Skip = DateTimeSkips.Deviation | DateTimeSkips.Status
+        //            };
+        //            byte[][] request = _client.ReadRowsByRange(
+        //                        profile,
+        //                        fromDt,
+        //                        toDt);
+
+        //            if (request == null || request.Length == 0)
+        //                throw new InvalidOperationException(
+        //                    "Gurux не сформировал запрос чтения архива.");
+
+        //            Log($"Запит архіву сформовано: {request.Length} пакетів.");
+
+        //            // Отправляем запрос и получаем ответ.
+        //            var reply = new GXReplyData();
+
+        //            //ReadDataBlock(request, reply);
+        //            foreach (byte[] packet in request)
+        //            {
+        //                ct.ThrowIfCancellationRequested();
+        //                ReadDataBlock(packet, reply);
+        //            }
+
+        //            ct.ThrowIfCancellationRequested();
+
+        //            // Разбираем полученный буфер.
+        //            object value = _client.UpdateValue(
+        //                profile,
+        //                2,
+        //                reply.Value);
+
+        //            var result = new List<object[]>();
+
+        //            if (value is object[] rows)
+        //            {
+        //                foreach (object row in rows)
+        //                {
+        //                    if (row is object[] cells)
+        //                        result.Add(cells);
+        //                }
+        //            }
+
+        //            Log($"Получено записей: {result.Count}");
+
+        //            if (result.Count > 0)
+        //            {
+        //                Log($"Первая запись: {FormatProfileRow(result[0], profile)}");
+        //                Log($"Последняя запись: {FormatProfileRow(result[result.Count - 1], profile)}");
+        //            }
+
+        //            Log("Читання архіву завершено.");
+
+        //            return result;
+        //        }
+        //    }, ct);
+        //}
+
+        public Task<List<object[]>> ReadLoadProfile2RowsAsync(
+    DateTime from, DateTime to, CancellationToken ct = default)
+    => ReadProfileRowsAsync("1.0.99.2.0.255", 0x0C00, "Load Profile 2", from, to, ct);
+
+        public Task<List<object[]>> ReadLoadProfile1RowsAsync(
+            DateTime from, DateTime to, CancellationToken ct = default)
+            => ReadProfileRowsAsync("1.0.99.1.0.255", 0x0B68, "Load Profile 1", from, to, ct);
+
+        private Task<List<object[]>> ReadProfileRowsAsync(
+            string logicalName, int shortName, string title,
+            DateTime from, DateTime to, CancellationToken ct)
         {
             return System.Threading.Tasks.Task.Run(() =>
             {
                 if (to <= from)
-                    throw new ArgumentException(
-                        "Конечная дата должна быть больше начальной.");
+                    throw new ArgumentException("Конечная дата должна быть больше начальной.");
 
                 lock (_sync)
                 {
                     ct.ThrowIfCancellationRequested();
 
-                    
-                    var profile = new GXDLMSProfileGeneric(
-                        "1.0.99.2.0.255",
-                        0x0C00);
+                    var profile = new GXDLMSProfileGeneric(logicalName, (ushort)shortName);
 
-                    Log("Читання Load Profile 2...");
+                    Log($"Читання {title}...");
                     Log($"Період: {from:dd.MM.yyyy HH:mm:ss} — {to:dd.MM.yyyy HH:mm:ss}");
 
-                    // Сначала получаем описание столбцов.
-                    Log("Читання capture_objects (атрибут 3)...");
-
+                    // 1. capture_objects (атрибут 3)
                     var captureReply = new GXReplyData();
-
                     foreach (byte[] packet in _client.Read(profile, 3))
                     {
                         ct.ThrowIfCancellationRequested();
                         ReadDataBlock(packet, captureReply);
                     }
-
-                    object captureValue =
-                        _client.UpdateValue(profile, 3, captureReply.Value);
+                    _client.UpdateValue(profile, 3, captureReply.Value);
 
                     int captureCount = profile.CaptureObjects?.Count ?? 0;
-
                     Log($"Capture Objects: {captureCount}");
-
                     if (captureCount == 0)
-                        throw new InvalidOperationException(
-                            "Счётчик не вернул описание полей Load Profile 2.");
+                        throw new InvalidOperationException($"Счётчик не вернул описание полей {title}.");
 
-                    // Формируем запрос Selective Access — Read Rows By Range.
-                    Log("Формування запиту Selective Access...");
-
-                    // Время без deviation и статуса — как у MAP110:
-                    // ... 07 EA 0C 01 02 00 01 00 00 80 00 FF
+                    // 2. Selective access по времени, без deviation и статуса (как MAP110)
                     var fromDt = new GXDateTime(from)
-                    {
-                        Skip = DateTimeSkips.Deviation | DateTimeSkips.Status
-                    };
-
+                    { Skip = DateTimeSkips.Deviation | DateTimeSkips.Status };
                     var toDt = new GXDateTime(to)
-                    {
-                        Skip = DateTimeSkips.Deviation | DateTimeSkips.Status
-                    };
-                    byte[][] request = _client.ReadRowsByRange(
-                                profile,
-                                fromDt,
-                                toDt);
+                    { Skip = DateTimeSkips.Deviation | DateTimeSkips.Status };
 
+                    byte[][] request = _client.ReadRowsByRange(profile, fromDt, toDt);
                     if (request == null || request.Length == 0)
-                        throw new InvalidOperationException(
-                            "Gurux не сформировал запрос чтения архива.");
-
+                        throw new InvalidOperationException("Gurux не сформировал запрос чтения архива.");
                     Log($"Запит архіву сформовано: {request.Length} пакетів.");
 
-                    // Отправляем запрос и получаем ответ.
+                    // 3. Чтение и разбор
                     var reply = new GXReplyData();
-
-                    //ReadDataBlock(request, reply);
                     foreach (byte[] packet in request)
                     {
                         ct.ThrowIfCancellationRequested();
                         ReadDataBlock(packet, reply);
                     }
 
-                    ct.ThrowIfCancellationRequested();
-
-                    // Разбираем полученный буфер.
-                    object value = _client.UpdateValue(
-                        profile,
-                        2,
-                        reply.Value);
+                    object value = _client.UpdateValue(profile, 2, reply.Value);
 
                     var result = new List<object[]>();
-
                     if (value is object[] rows)
-                    {
                         foreach (object row in rows)
-                        {
                             if (row is object[] cells)
                                 result.Add(cells);
-                        }
-                    }
 
                     Log($"Получено записей: {result.Count}");
-
                     if (result.Count > 0)
                     {
                         Log($"Первая запись: {FormatProfileRow(result[0], profile)}");
                         Log($"Последняя запись: {FormatProfileRow(result[result.Count - 1], profile)}");
                     }
-
                     Log("Читання архіву завершено.");
-
                     return result;
                 }
             }, ct);
         }
+
 
         /// <summary>
         /// Форматирует строку архива для журнала.
@@ -1213,9 +1293,49 @@ namespace ASKOE.Drivers
             if (profile?.CaptureObjects == null || index >= profile.CaptureObjects.Count)
                 return index == 1;
 
-            return profile.CaptureObjects[index].Key.LogicalName == "0.0.96.10.2.255";
+            // return profile.CaptureObjects[index].Key.LogicalName == "0.0.96.10.2.255";
+            var ln = profile.CaptureObjects[index].Key.LogicalName;
+            return ln == "0.0.96.10.2.255" || ln == "0.0.96.10.1.255";
         }
 
+
+        public static readonly string[] LoadProfile1Headers =
+{
+    "0-0:1.0.0", "0-0:96.10.1 [hex]",
+    "1-1:1.8.0 [kWh]", "1-1:2.8.0 [kWh]", "1-1:3.8.0 [kvarh]", "1-1:4.8.0 [kvarh]",
+    "1-1:1.29.0 [kWh]", "1-1:2.29.0 [kWh]", "1-1:3.29.0 [kvarh]", "1-1:4.29.0 [kvarh]",
+    "1-0:32.24.0 [V]", "1-0:52.24.0 [V]", "1-0:72.24.0 [V]",
+    "1-0:31.4.0 [A]", "1-0:51.4.0 [A]", "1-0:71.4.0 [A]", "1-0:91.4.0 [A]",
+    "1-1:5.8.0 [kvarh]", "1-1:6.8.0 [kvarh]", "1-1:7.8.0 [kvarh]", "1-1:8.8.0 [kvarh]"
+};
+
+        private static readonly double[] LoadProfile1Factors =
+        {
+    0, 0,
+    0.001, 0.001, 0.001, 0.001,
+    0.0001, 0.0001, 0.0001, 0.0001,   // scaler -1 (Wh -> k), по XML MAP110
+    0.01, 0.01, 0.01,
+    0.001, 0.001, 0.001, 0.001,
+    0.001, 0.001, 0.001, 0.001
+};
+
+        public static string[] FormatLoadProfile1Row(object[] row)
+        {
+            var cells = new string[row.Length];
+            for (int i = 0; i < row.Length; i++)
+            {
+                object v = row[i];
+                if (v is GXDateTime dt)
+                    cells[i] = dt.Value.DateTime.ToString("dd.MM.yyyy HH:mm:ss");
+                else if (i == 1 && v != null)
+                    cells[i] = Convert.ToInt32(v).ToString("X2");
+                else if (i < LoadProfile1Factors.Length && v != null)
+                    cells[i] = (Convert.ToDouble(v) * LoadProfile1Factors[i]).ToString("0.###");
+                else
+                    cells[i] = v?.ToString() ?? "";
+            }
+            return cells;
+        }
 
         /// <summary>
         /// 
@@ -1425,40 +1545,7 @@ namespace ASKOE.Drivers
                         ShortName = 0x0C00
                     };
 
-                    // var reply = new GXReplyData();
-                    //
-                    // Log("Проверка Load Profile 1 по SN 0x0C00");
-                    // Log("Чтение атрибута 3 (capture_objects)...");
-                    //
-                    // foreach (byte[] packet in _client.Read(profile, 3))
-                    // {
-                    //     ct.ThrowIfCancellationRequested();
-                    //     ReadDataBlock(packet, reply);
-                    // }
-                    //
-                    // object value = _client.UpdateValue(
-                    //     profile,
-                    //     3,
-                    //     reply.Data);
-                    //
-                    // Log($"Тип ответа: {value?.GetType().FullName ?? "null"}");
-                    //
-                    // if (profile.CaptureObjects != null)
-                    // {
-                    //     Log($"Количество capture_objects: {profile.CaptureObjects.Count}");
-                    //
-                    //     foreach (var item in profile.CaptureObjects)
-                    //     {
-                    //         Log(
-                    //             $"Объект: {item.Key.ObjectType}, " +
-                    //             $"OBIS: {item.Key.LogicalName}, " +
-                    //             $"Attribute: {item.Value.AttributeIndex}, " +
-                    //             $"DataIndex: {item.Value.DataIndex}");
-                    //     }
-                    //
-                    //     return profile.CaptureObjects.Count > 0;
-                    // }
-                    var reply = new GXReplyData();
+                                        var reply = new GXReplyData();
 
                     Log("Чтение атрибута 3 (capture_objects)...");
 
@@ -1523,7 +1610,7 @@ namespace ASKOE.Drivers
                     ShortName = 0x0C00
                 };
 
-                Log("Читання метаданих Load Profile 1 по SN 0x0C00...");
+                Log("Читання метаданих Load Profile 2 по SN 0x0C00...");
 
                 // Атрибут 4: capture_period
                 ct.ThrowIfCancellationRequested();

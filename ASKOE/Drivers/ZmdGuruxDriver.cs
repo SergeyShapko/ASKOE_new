@@ -1061,7 +1061,10 @@ namespace ASKOE.Drivers
                 return result;
             }, ct);
         }
-
+        /*
+         * 
+         * Тут проба GIT
+         */
 
         /// <summary>
         /// Читает Load Profile 2 за указанный период

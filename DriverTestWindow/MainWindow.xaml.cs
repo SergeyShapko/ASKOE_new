@@ -14,6 +14,9 @@ using System.Windows.Input;
 using System.Windows.Media;
 using static ASKOE.Drivers.ZmdGuruxDriver;
 
+
+
+
 namespace DriverTestWindow
 {
     /// <summary>
@@ -35,6 +38,17 @@ namespace DriverTestWindow
         /// 
         /// </summary>
         private bool _isBusy;
+
+        // ---------------------------------------------------------
+        // ОПРОС ДАННЫХ В РЕАЛЬНОМ ВРЕМЕНИ
+        // ---------------------------------------------------------
+
+        private CancellationTokenSource _realtimeCts;
+        private Task _realtimeTask;
+
+        private readonly TimeSpan _realtimeInterval =
+            TimeSpan.FromSeconds(5);
+
 
         public MainWindow()
         {
@@ -148,7 +162,7 @@ namespace DriverTestWindow
                 /// <summary>
                 /// Відключає драйвер.
                 /// </summary>
-                DisconnectDriver();
+                await DisconnectDriverAsync();
                 return;
             }
 
@@ -309,6 +323,13 @@ namespace DriverTestWindow
                         "Підключено. Не вдалося прочитати ідентифікацію.";
                 }
 
+                // ---------------------------------------------------------
+                // АВТОМАТИЧНИЙ ЗАПУСК ЧИТАННЯ В РЕАЛЬНОМУ ЧАСІ
+                // ---------------------------------------------------------
+                if (_driver != null)
+                {
+                    StartRealtimePolling();
+                }
 
             }
             catch (Exception ex)
@@ -332,27 +353,27 @@ namespace DriverTestWindow
             // ДИАГНОСТИКА: ЧТЕНИЕ ASSOCIATION SHORT NAME
             // ---------------------------------------------------------
 
-           // try
-           // {
-           //     ProgressText.Text = "Чтение списка объектов Association SN...";
-           //
-           //     Log("Начинаем чтение Association SN.");
-           //
-           //     var objects = await _driver.ReadAssociationSnAsync();
-           //
-           //     Log($"Association SN: получено объектов — {objects.Count}");
-           //
-           //     ProgressText.Text =
-           //         $"Association SN: получено объектов — {objects.Count}";
-           // }
-           // catch (Exception associationException)
-           // {
-           //     Log("ОШИБКА ЧТЕНИЯ ASSOCIATION SN: " +
-           //         associationException.Message);
-           //
-           //     ProgressText.Text =
-           //         "Подключено. Ошибка чтения Association SN.";
-           // }
+            // try
+            // {
+            //     ProgressText.Text = "Чтение списка объектов Association SN...";
+            //
+            //     Log("Начинаем чтение Association SN.");
+            //
+            //     var objects = await _driver.ReadAssociationSnAsync();
+            //
+            //     Log($"Association SN: получено объектов — {objects.Count}");
+            //
+            //     ProgressText.Text =
+            //         $"Association SN: получено объектов — {objects.Count}";
+            // }
+            // catch (Exception associationException)
+            // {
+            //     Log("ОШИБКА ЧТЕНИЯ ASSOCIATION SN: " +
+            //         associationException.Message);
+            //
+            //     ProgressText.Text =
+            //         "Подключено. Ошибка чтения Association SN.";
+            // }
 
 
         }
@@ -360,26 +381,54 @@ namespace DriverTestWindow
         /// <summary>
         /// 
         /// </summary>
-        private void DisconnectDriver()
-        {
-            if (_driver == null)
-                return;
+        //private void DisconnectDriver()
+        //{
+        //    if (_driver == null)
+        //        return;
 
-            try
+        //    try
+        //    {
+        //        /// Закриваємо драйвер і звільняємо ресурси
+        //        _driver.Dispose();
+        //        _driver = null;
+        //        /// Оновлюємо стан з'єднання
+        //        SetConnectionState(false);
+
+        //        Log("З'єднання закрито.");
+        //        ProgressText.Text = "Відключено.";
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        Log("Помилка відключення: " + ex.Message);
+        //    }
+        //}
+
+        private async Task DisconnectDriverAsync()
+        {
+            // Сначала останавливаем опрос.
+            await StopRealtimePollingAsync();
+
+            // Затем освобождаем соединение.
+            if (_driver != null)
             {
-                /// Закриваємо драйвер і звільняємо ресурси
                 _driver.Dispose();
                 _driver = null;
-                /// Оновлюємо стан з'єднання
-                SetConnectionState(false);
+            }
 
-                Log("З'єднання закрито.");
-                ProgressText.Text = "Відключено.";
-            }
-            catch (Exception ex)
-            {
-                Log("Помилка відключення: " + ex.Message);
-            }
+            // Сбрасываем отображение.
+            VoltageAText.Text = "UA: -- V";
+            VoltageBText.Text = "UB: -- V";
+            VoltageCText.Text = "UC: -- V";
+
+            CurrentAText.Text = "IA: -- A";
+            CurrentBText.Text = "IB: -- A";
+            CurrentCText.Text = "IC: -- A";
+
+            SetConnectionState(false);
+
+            ProgressText.Text = "З'єднання відсутнє.";
+
+            Log("DLMS-з'єднання закрито.");
         }
 
         // =========================================================
@@ -1017,6 +1066,137 @@ namespace DriverTestWindow
                 SetBusy(false);
             }
         }
+
+
+
+        /// <summary>
+        /// Запускает автоматическое чтение мгновенных значений.
+        /// </summary>
+        private void StartRealtimePolling()
+        {
+            if (_driver == null)
+            {
+                Log("РЕАЛЬНОЕ ВРЕМЯ: драйвер не подключен.");
+                return;
+            }
+
+            // Не допускаем повторного запуска.
+            if (_realtimeCts != null)
+                return;
+
+            _realtimeCts = new CancellationTokenSource();
+
+            Log("РЕАЛЬНОЕ ВРЕМЯ: запуск автоматического опроса.");
+
+            ProgressText.Text = "Получение данных в реальном времени...";
+
+            _realtimeTask = RealtimePollingLoopAsync(_realtimeCts.Token);
+        }
+
+        /// <summary>
+        /// Последовательно получает мгновенные значения.
+        /// Следующий запрос начинается только после завершения предыдущего.
+        /// </summary>
+        private async Task RealtimePollingLoopAsync(CancellationToken ct)
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                ZmdGuruxDriver driver = _driver;
+
+                if (driver == null)
+                    break;
+
+                try
+                {
+                    // Читаем мгновенные значения.
+                    InstantValues values = await driver.ReadInstantAsync(ct);
+
+                    ct.ThrowIfCancellationRequested();
+
+                    // Проверяем, что соединение не было заменено.
+                    if (_driver != driver)
+                        break;
+
+                    // Обновляем интерфейс.
+                    UpdateRealtimeValues(values);
+
+                    ProgressText.Text =
+                        $"Реальное время: обновлено {DateTime.Now:HH:mm:ss}";
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    Log("ОШИБКА ЧТЕНИЯ В РЕАЛЬНОМ ВРЕМЕНИ: " + ex.Message);
+
+                    ProgressText.Text =
+                        "Реальное время: ошибка получения данных.";
+                }
+
+                try
+                {
+                    await Task.Delay(_realtimeInterval, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+            }
+
+            Log("РЕАЛЬНОЕ ВРЕМЯ: автоматический опрос остановлен.");
+        }
+
+        /// <summary>
+        /// Выводит мгновенные значения в существующие поля интерфейса.
+        /// </summary>
+        private void UpdateRealtimeValues(InstantValues values)
+        {
+            if (values == null)
+                return;
+
+            VoltageAText.Text = $"UA: {values.VoltageA:F2} V";
+            VoltageBText.Text = $"UB: {values.VoltageB:F2} V";
+            VoltageCText.Text = $"UC: {values.VoltageC:F2} V";
+
+            CurrentAText.Text = $"IA: {values.CurrentA:F2} A";
+            CurrentBText.Text = $"IB: {values.CurrentB:F2} A";
+            CurrentCText.Text = $"IC: {values.CurrentC:F2} A";
+        }
+
+
+        /// <summary>
+        /// Останавливает автоматический опрос и ожидает завершения
+        /// текущего обращения к счётчику.
+        /// </summary>
+        private async Task StopRealtimePollingAsync()
+        {
+            if (_realtimeCts == null)
+                return;
+
+            Log("РЕАЛЬНОЕ ВРЕМЯ: остановка опроса.");
+
+            _realtimeCts.Cancel();
+
+            try
+            {
+                if (_realtimeTask != null)
+                    await _realtimeTask;
+            }
+            catch (OperationCanceledException)
+            {
+                // Штатная отмена.
+            }
+            finally
+            {
+                _realtimeCts.Dispose();
+                _realtimeCts = null;
+                _realtimeTask = null;
+            }
+        }
+
+
 
         /// <summary>
         /// IPv4-адрес выбранного сетевого интерфейса.

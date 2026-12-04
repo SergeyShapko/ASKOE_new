@@ -47,7 +47,7 @@ namespace DriverTestWindow
         private Task _realtimeTask;
 
         private readonly TimeSpan _realtimeInterval =
-            TimeSpan.FromSeconds(5);
+            TimeSpan.FromSeconds(10);
 
 
         public MainWindow()

@@ -1067,20 +1067,19 @@ namespace ASKOE.Drivers
             // 3. ПРЕОБРАЗОВАНИЕ ЗНАЧЕНИЯ
             // ---------------------------------------------------------
 
-            double raw = Convert.ToDouble(
-                value,
-                System.Globalization.CultureInfo.InvariantCulture);
-
+            double raw = Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
             double scaler = reg.Scaler;
 
             double physicalValue = raw * Math.Pow(10, scaler);
 
             Log(
                 $"{description}: " +
+                $"SN=0x{attribute2Sn:X4}; " +
                 $"Raw={raw}; " +
                 $"Scaler={scaler}; " +
                 $"Unit={reg.Unit}; " +
-                $"Value={physicalValue:F2}");
+                $"Result={physicalValue:F2}"
+            );
 
             return physicalValue;
         }

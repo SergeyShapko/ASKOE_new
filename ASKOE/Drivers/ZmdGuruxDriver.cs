@@ -1084,6 +1084,7 @@ namespace ASKOE.Drivers
             return physicalValue;
         }
 
+
         /// <summary>
         /// Чтение мгновенных значений
         /// </summary>

@@ -349,6 +349,22 @@
                             </StackPanel>
 
                         </materialDesign:Card>
+                        <materialDesign:Card>
+                            <StackPanel>
+
+                                <TextBlock Text="Частота"
+       FontSize="18"
+       FontWeight="Bold"/>
+
+
+                                <TextBlock x:Name="FrequencyText"
+           Text="Hz: --"
+           FontSize="18"
+           Margin="0,5"/>
+
+                    </StackPanel>
+
+                    </materialDesign:Card>
 
                     </StackPanel>
 

@@ -323,6 +323,7 @@ namespace DriverTestWindow
                         "Підключено. Не вдалося прочитати ідентифікацію.";
                 }
 
+
                 // ---------------------------------------------------------
                 // АВТОМАТИЧНИЙ ЗАПУСК ЧИТАННЯ В РЕАЛЬНОМУ ЧАСІ
                 // ---------------------------------------------------------
@@ -1163,6 +1164,8 @@ namespace DriverTestWindow
             CurrentAText.Text = $"IA: {values.CurrentA:F2} A";
             CurrentBText.Text = $"IB: {values.CurrentB:F2} A";
             CurrentCText.Text = $"IC: {values.CurrentC:F2} A";
+
+            FrequencyText.Text = $"F: {values.Frequency} Hz";
         }
 
 

@@ -989,10 +989,13 @@ namespace ASKOE.Drivers
 
                         // Требует уточнения: предполагаемый I3.
                         CurrentC = ReadScaledBySn(
-                            0x55A0, "IC / CurrentC")
+                            0x55A0, "IC / CurrentC"),
+
+                        Frequency = ReadScaledBySn(
+                            0x71F0, "Frequency")
                     };
 
-                    Log("Мгновенные значения прочитаны.");
+                    Log("Значения в реальном времени прочитаны.");
 
                     return result;
                 }

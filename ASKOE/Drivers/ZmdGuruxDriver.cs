@@ -1703,12 +1703,12 @@ namespace ASKOE.Drivers
 
                     // Сначала получаем capture_objects (атрибут 3).
                     EnsureEventCaptureObjects(log);
-
+                    ///summary>Формируем запрос селективного чтения по диапазону дат.
                     ct.ThrowIfCancellationRequested();
 
                     // Формируем запрос селективного чтения по диапазону дат.
                     var reply = new GXReplyData();
-
+                    ///summary>Читаем атрибут 2 (buffer) журнала событий за указанный диапазон
                     foreach (byte[] packet in _client.ReadRowsByRange(log, from, to))
                     {
                         ct.ThrowIfCancellationRequested();
@@ -1717,15 +1717,17 @@ namespace ASKOE.Drivers
 
                     // Получаем уже декодированное значение ответа.
                     object value = _client.UpdateValue(log, 2, reply.Value);
-
+                    ///summary>Если значение является массивом строк, обрабатываем каждую строку
                     if (value is object[] rows)
                     {
                         foreach (object row in rows)
                         {
+                            ///summary>Проверяем, не был ли запрос отменён
                             ct.ThrowIfCancellationRequested();
 
                             if (row is object[] cells)
                             {
+                                ///summary>Парсим строку журнала событий и добавляем её в результат
                                 result.Add(ParseEventRow(cells));
                             }
                         }
@@ -1741,7 +1743,7 @@ namespace ASKOE.Drivers
                 {
                     Log($"ПОПЕРЕДЖЕННЯ: журнал подій недоступний: {ex.Message}");
                 }
-
+                ///summary>Возвращаем список событий
                 return result;
 
             }, ct);
@@ -1753,8 +1755,9 @@ namespace ASKOE.Drivers
         /// </summary>
         private void EnsureEventCaptureObjects(GXDLMSProfileGeneric profile)
         {
+            ///summary>Читаем capture_objects (атрибут 3) журнала событий
             var reply = new GXReplyData();
-
+            ///summary>Отправляем запрос и ждём ответ
             foreach (byte[] packet in _client.Read(profile, 3))
             {
                 ReadDataBlock(packet, reply);
@@ -1762,7 +1765,7 @@ namespace ASKOE.Drivers
 
             Log($"Журнал подій: Capture Objects, тип відповіді: " +
                 $"{reply.Value?.GetType().FullName ?? "null"}");
-
+            ///summary>Обновляем значение атрибута журнала и получаем его
             _client.UpdateValue(profile, 3, reply.Value);
         }
 

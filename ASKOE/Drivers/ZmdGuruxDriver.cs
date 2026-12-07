@@ -1699,7 +1699,7 @@ namespace ASKOE.Drivers
                     log.SortDataIndex = 0;
 
                     // Сначала получаем capture_objects (атрибут 3).
-                    EnsureCaptureObjects(log);
+                    EnsureEventCaptureObjects(log);
 
                     ct.ThrowIfCancellationRequested();
 
@@ -1744,7 +1744,24 @@ namespace ASKOE.Drivers
             }, ct);
         }
 
+        /// <summary>
+        /// Чтение Capture Objects для Standard Event Log.
+        /// Отдельная реализация, чтобы не менять работу профилей 1 и 2.
+        /// </summary>
+        private void EnsureEventCaptureObjects(GXDLMSProfileGeneric profile)
+        {
+            var reply = new GXReplyData();
 
+            foreach (byte[] packet in _client.Read(profile, 3))
+            {
+                ReadDataBlock(packet, reply);
+            }
+
+            Log($"Журнал подій: Capture Objects, тип відповіді: " +
+                $"{reply.Value?.GetType().FullName ?? "null"}");
+
+            _client.UpdateValue(profile, 3, reply.Value);
+        }
 
         /// <summary>
         /// 

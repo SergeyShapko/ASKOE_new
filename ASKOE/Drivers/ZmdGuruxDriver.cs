@@ -1071,7 +1071,7 @@ namespace ASKOE.Drivers
             double raw = Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
             double scaler = reg.Scaler;
 
-            double physicalValue = raw * Math.Pow(100, scaler);
+            double physicalValue = raw * Math.Pow(10, scaler);
 
             Log(
                 $"{description}: " +
@@ -1762,6 +1762,7 @@ namespace ASKOE.Drivers
         //        Description = row.Length > 2 ? row[2]?.ToString() ?? "" : ""
         //    };
         //}
+
         private EventEntry ParseEventRow(object[] row)
         {
             int code = row.Length > 1 && row[1] != null

@@ -18,6 +18,7 @@ namespace ASKOE.Drivers
     /// <summary>
     /// Драйвер лічильника ZMD (Landis+Gyr) V841819 через Gurux.DLMS.
     /// Транспорт: TCP/IP. Адресація: Short Name (SN). Автентифікація: LLS.
+    /// 
     /// </summary>
     public class ZmdGuruxDriver : IDisposable
     {
@@ -1070,7 +1071,7 @@ namespace ASKOE.Drivers
             double raw = Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
             double scaler = reg.Scaler;
 
-            double physicalValue = raw * Math.Pow(10, scaler);
+            double physicalValue = raw * Math.Pow(100, scaler);
 
             Log(
                 $"{description}: " +

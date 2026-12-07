@@ -18,6 +18,7 @@ namespace ASKOE.Drivers
     /// <summary>
     /// Драйвер лічильника ZMD (Landis+Gyr) V841819 через Gurux.DLMS.
     /// Транспорт: TCP/IP. Адресація: Short Name (SN). Автентифікація: LLS.
+    /// 
     /// </summary>
     public class ZmdGuruxDriver : IDisposable
     {
@@ -1073,7 +1074,7 @@ namespace ASKOE.Drivers
             double raw = Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
             double scaler = reg.Scaler;
 
-            double physicalValue = raw *  scaler;//Math.Pow(1000, scaler)
+            double physicalValue = raw * Math.Pow(10, scaler);
 
             Log(
                 $"{description}: " +
@@ -1611,6 +1612,18 @@ namespace ASKOE.Drivers
         // ПРІОРИТЕТ 5:
         // ---------------------------------------------------------------
 
+        private static string GetEventDescription(int code)
+        {
+            switch (code)
+            {
+                case 202:
+                    return "Синхронный сброс расчётного периода";
+
+                default:
+                    return $"Неизвестное событие (код {code})";
+            }
+        }
+
 
         /// <summary>
         ///  журнал подій
@@ -1619,62 +1632,155 @@ namespace ASKOE.Drivers
         /// <param name="to"></param>
         /// <param name="ct"></param>
         /// <returns></returns>
+        //public System.Threading.Tasks.Task<List<EventEntry>> ReadEventsAsync(
+        //    DateTime from, DateTime to, System.Threading.CancellationToken ct = default)
+        //{
+        //    ///summary>Запускаем задачу для чтения журнала событий
+        //    return System.Threading.Tasks.Task.Run(() =>
+        //    {
+        //        ///summary>Создаём объект профиля журнала событий с логическим именем
+        //        var log = new GXDLMSProfileGeneric("0.0.99.98.0.255");
+        //        try
+        //        {
+        //            ///summary>Перед чтением буфера журнала необходимо прочитать capture_objects (атрибут 3)
+        //            EnsureCaptureObjects(log);
+        //            ///summary>Создаём объект для хранения ответа
+        //            var reply = new GXReplyData();
+        //            ///summary>Читаем атрибут 2 (buffer) журнала событий за указанный диапазон
+        //            foreach (byte[] packet in _client.Read(log, 2))
+        //            {
+        //                ///summary>Отправляем запрос и ждём ответ
+        //                ReadDataBlock(packet, reply);
+        //            }
+        //            ///summary>Обновляем значение атрибута журнала и получаем его
+        //            object value = _client.UpdateValue(log, 2, reply.Data);
+        //            ///summary>Если значение является массивом строк, обрабатываем каждую строку
+        //            if (value is object[] rows)
+        //            {
+        //                ///summary>Создаём список для хранения событий
+        //                var list = new List<EventEntry>();
+        //                ///summary>Обрабатываем каждую строку журнала событий
+        //                foreach (object r in rows)
+        //                    if (r is object[] cells)
+        //                        list.Add(ParseEventRow(cells));
+        //                return list;
+        //            }
+        //        }
+        //        catch (Exception ex)
+        //        {
+        //            // Журнал може бути недоступний — не припиняємо все опитування
+        //            Log($"ПОПЕРЕДЖЕННЯ: журнал подій недоступний: {ex.Message}");
+        //        }
+        //        return new List<EventEntry>();
+        //    }, ct);
+        //}
         public System.Threading.Tasks.Task<List<EventEntry>> ReadEventsAsync(
-            DateTime from, DateTime to, System.Threading.CancellationToken ct = default)
+    DateTime from,
+    DateTime to,
+    System.Threading.CancellationToken ct = default)
         {
-            ///summary>Запускаем задачу для чтения журнала событий
             return System.Threading.Tasks.Task.Run(() =>
             {
-                ///summary>Создаём объект профиля журнала событий с логическим именем
-                var log = new GXDLMSProfileGeneric("0.0.99.98.0.255");
+                var result = new List<EventEntry>();
+
                 try
                 {
-                    ///summary>Перед чтением буфера журнала необходимо прочитать capture_objects (атрибут 3)
+                    ct.ThrowIfCancellationRequested();
+
+                    // Журнал Standard Event Log:
+                    // OBIS: 0.0.99.98.0.255
+                    // Short Name: 0x1680
+                    // Buffer (атрибут 2): 0x1688
+                    var log = new GXDLMSProfileGeneric(
+                        "0.0.99.98.0.255",
+                        0x1680);
+
+                    // Объект часов используется как ограничитель диапазона.
+                    // В трассировке MAP110: OBIS 0.0.1.0.0.255, атрибут 2.
+                    log.SortObject = new GXDLMSClock("0.0.1.0.0.255");
+                    log.SortAttributeIndex = 2;
+                    log.SortDataIndex = 0;
+
+                    // Сначала получаем capture_objects (атрибут 3).
                     EnsureCaptureObjects(log);
-                    ///summary>Создаём объект для хранения ответа
+
+                    ct.ThrowIfCancellationRequested();
+
+                    // Формируем запрос селективного чтения по диапазону дат.
                     var reply = new GXReplyData();
-                    ///summary>Читаем атрибут 2 (buffer) журнала событий за указанный диапазон
-                    foreach (byte[] packet in _client.Read(log, 2))
+
+                    foreach (byte[] packet in _client.ReadRowsByRange(log, from, to))
                     {
-                        ///summary>Отправляем запрос и ждём ответ
+                        ct.ThrowIfCancellationRequested();
                         ReadDataBlock(packet, reply);
                     }
-                    ///summary>Обновляем значение атрибута журнала и получаем его
-                    object value = _client.UpdateValue(log, 2, reply.Data);
-                    ///summary>Если значение является массивом строк, обрабатываем каждую строку
+
+                    // Получаем уже декодированное значение ответа.
+                    object value = _client.UpdateValue(log, 2, reply.Value);
+
                     if (value is object[] rows)
                     {
-                        ///summary>Создаём список для хранения событий
-                        var list = new List<EventEntry>();
-                        ///summary>Обрабатываем каждую строку журнала событий
-                        foreach (object r in rows)
-                            if (r is object[] cells)
-                                list.Add(ParseEventRow(cells));
-                        return list;
+                        foreach (object row in rows)
+                        {
+                            ct.ThrowIfCancellationRequested();
+
+                            if (row is object[] cells)
+                            {
+                                result.Add(ParseEventRow(cells));
+                            }
+                        }
                     }
+
+                    Log($"Журнал подій: отримано записів — {result.Count}.");
+                }
+                catch (System.OperationCanceledException)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {
-                    // Журнал може бути недоступний — не припиняємо все опитування
                     Log($"ПОПЕРЕДЖЕННЯ: журнал подій недоступний: {ex.Message}");
                 }
-                return new List<EventEntry>();
+
+                return result;
+
             }, ct);
         }
+
+
+
         /// <summary>
         /// 
         /// </summary>
         /// <param name="row"></param>
         /// <returns></returns>
+        //private EventEntry ParseEventRow(object[] row)
+        //{
+        //    ///summary>Создаём объект EventEntry для хранения данных события
+        //    return new EventEntry
+        //    {
+        //        ///summary>Пытаемся распарсить значения из строки журнала событий
+        //        Timestamp = row.Length > 0 && row[0] is GXDateTime ts ? ts.Value.DateTime : DateTime.MinValue,
+        //        Code = row.Length > 1 && row[1] != null ? Convert.ToInt32(row[1]) : 0,
+        //        Description = row.Length > 2 ? row[2]?.ToString() ?? "" : ""
+        //    };
+        //}
+
         private EventEntry ParseEventRow(object[] row)
         {
-            ///summary>Создаём объект EventEntry для хранения данных события
+            int code = row.Length > 1 && row[1] != null
+                ? Convert.ToInt32(row[1])
+                : 0;
+
             return new EventEntry
             {
-                ///summary>Пытаемся распарсить значения из строки журнала событий
-                Timestamp = row.Length > 0 && row[0] is GXDateTime ts ? ts.Value.DateTime : DateTime.MinValue,
-                Code = row.Length > 1 && row[1] != null ? Convert.ToInt32(row[1]) : 0,
-                Description = row.Length > 2 ? row[2]?.ToString() ?? "" : ""
+                Timestamp = row.Length > 0 && row[0] is GXDateTime ts
+                    ? ts.Value.DateTime
+                    : DateTime.MinValue,
+
+                Code = code,
+
+                Description = GetEventDescription(code)
             };
         }
 
@@ -1880,6 +1986,12 @@ namespace ASKOE.Drivers
             }
             _disposed = true;
         }
+
+
+      
+
+      
+
 
         /// <summary>
         /// Финализатор вызывает Dispose(false)
